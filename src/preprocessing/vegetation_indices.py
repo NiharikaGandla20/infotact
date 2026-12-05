@@ -346,7 +346,107 @@ def generate_vegetation_report(ndvi):
 # --------------------------------------------------
 # 14. Test the functions
 # --------------------------------------------------
+# --------------------------------------------------
+# 14. Vegetation Stress Detection
+# --------------------------------------------------
 
+def detect_vegetation_stress(ndvi, stress_threshold=0.3):
+    """
+    Identify vegetation areas that may be under stress
+    using NDVI values.
+
+    NDVI below the threshold is marked as stressed.
+    """
+
+    ndvi = np.asarray(ndvi, dtype=float)
+
+    if ndvi.size == 0:
+        raise ValueError("NDVI array cannot be empty.")
+
+    if not np.all(np.isfinite(ndvi)):
+        raise ValueError("NDVI contains invalid values.")
+
+    if np.any(ndvi < -1) or np.any(ndvi > 1):
+        raise ValueError("NDVI values must be between -1 and 1.")
+
+    if not -1 <= stress_threshold <= 1:
+        raise ValueError("Threshold must be between -1 and 1.")
+
+    stressed_mask = ndvi < stress_threshold
+
+    total_pixels = ndvi.size
+    stressed_pixels = int(np.sum(stressed_mask))
+    healthy_pixels = total_pixels - stressed_pixels
+
+    return {
+        "total_pixels": int(total_pixels),
+        "stressed_pixels": stressed_pixels,
+        "healthy_pixels": healthy_pixels,
+        "stress_percentage": round(
+            stressed_pixels / total_pixels * 100, 2
+        ),
+        "healthy_percentage": round(
+            healthy_pixels / total_pixels * 100, 2
+        )
+    }
+# --------------------------------------------------
+# 15. Field Zone-wise Health Analysis
+# --------------------------------------------------
+
+def analyze_field_zones(ndvi, grid_rows=4, grid_cols=4):
+    """
+    Divide a field into smaller zones and analyze
+    the vegetation health of each zone.
+    """
+
+    ndvi = np.asarray(ndvi, dtype=float)
+
+    if ndvi.ndim != 2:
+        raise ValueError("NDVI must be a 2D array.")
+
+    if ndvi.size == 0:
+        raise ValueError("NDVI data cannot be empty.")
+
+    if not np.all(np.isfinite(ndvi)):
+        raise ValueError("NDVI contains invalid values.")
+
+    if np.any(ndvi < -1) or np.any(ndvi > 1):
+        raise ValueError("NDVI values must be between -1 and 1.")
+
+    if grid_rows <= 0 or grid_cols <= 0:
+        raise ValueError("Grid dimensions must be positive.")
+
+    if grid_rows > ndvi.shape[0] or grid_cols > ndvi.shape[1]:
+        raise ValueError("Grid dimensions exceed image dimensions.")
+
+    row_zones = np.array_split(ndvi, grid_rows, axis=0)
+    results = []
+
+    for row_index, row_zone in enumerate(row_zones):
+        column_zones = np.array_split(
+            row_zone, grid_cols, axis=1
+        )
+
+        for col_index, zone in enumerate(column_zones):
+            average = float(np.mean(zone))
+
+            if average < 0.2:
+                health = "Poor"
+            elif average < 0.4:
+                health = "Low"
+            elif average < 0.6:
+                health = "Moderate"
+            else:
+                health = "Healthy"
+
+            results.append({
+                "zone": f"Zone {row_index + 1}-{col_index + 1}",
+                "average_ndvi": round(average, 4),
+                "health_status": health,
+                "pixel_count": int(zone.size)
+            })
+
+    return results
 if __name__ == "__main__":
 
     # Generate sample reflectance data.
